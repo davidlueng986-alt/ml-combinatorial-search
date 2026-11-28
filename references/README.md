@@ -55,6 +55,23 @@
 - 關聯：Bool／BitVec 的 SAT 求解、LRAT 檢查與重放，以及公理依賴與定理敘述驗證。
 - 範圍：不是任意 CP／MILP 證據的現成通用入口。API 文件記載 compiled reflection 的 compiler 信任依賴；實作時須按固定版本核實，不將 native reflection 描述為純 kernel replay。
 
+## 7. CUDA 非同步語義
+
+**NVIDIA 官方文件，查閱 2026-11-29。**
+
+- API synchronization: https://docs.nvidia.com/cuda/cuda-runtime-api/api-sync-behavior.html
+- Asynchronous execution: https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/asynchronous-execution.html
+- 關聯：API 名稱中的 Async 不構成任意參數與資源狀態下均不阻塞的保證；streams／events 的並行能力取決於條件。
+- 設計推論：GPU runtime 呼叫放在旁路 workers，CPU solver 只取已就緒訊息；額外硬件與資源競爭仍須量測。
+
+## 8. NeuroCore 與求解器引導
+
+**Daniel Selsam, Nikolaj Bjørner. Guiding High-Performance SAT Solvers with Unsat-Core Predictions.** SAT 2019。
+
+- Primary source: https://arxiv.org/abs/1903.04671
+- 關聯：神經預測週期性調整傳統 SAT solver 的變量 activity scores，提供 ML 與既有 solver 結合的先例。
+- 範圍：本次核實摘要及書目資料；不把其結果當作本專案 10^5 加速、無條件不退步或非同步設計的證據，也不將歷史 baseline 當作目前 SOTA。
+
 ## 下一輪文獻問題
 
 1. 哪些 test-time 方法已在 exact SAT／CP／MILP 上計入完整推論與驗證成本？
