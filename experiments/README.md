@@ -1,46 +1,16 @@
 # Experiments
 
-目前狀態：**尚未執行實驗，尚無 benchmark 結果。**
+目前狀態：尚未執行實驗，尚無 benchmark 結果。
 
-本目錄用於後續可重現實驗。主要成果目標已提升為：盲測獨立重跑的最佳可重現端到端加速 ≥10^5，並追求更高。完整成本與證據要求見 [Evaluation](../research/EVALUATION.md)。
+本目錄保存完整原題求解成果及其支撐資料。研究取向見 [Research Philosophy](../AGENTS.md)，當前最看好的方向見 [TTO](../research/TTO.md) 與 [Auto-Lemma](../research/AUTO_LEMMA.md)。
 
-## 首批候選實驗
+方向的 screening 依靠研究投入前的技術直覺。選中方向後，工作直接對準完整方法、原題證據與端到端改善，追求盲測獨立重跑最佳可重現加速 ≥10^5，並繼續向上。
 
-| 編號 | 假說 | 必要對照 |
-|---|---|---|
-| A-01 | 當前實例的 policy／小型模型適應能節省總求解成本 | 強 solver、frozen model、同預算非 ML 搜尋 |
-| B-01 | 測試期生成且已驗證的新引理能改善原題求解 | 原 solver、傳統預處理、相同成本下的引理生成 |
-| B-02 | Success／Utility Prediction 能把證明預算投向更有價值的引理 | 隨機／規則排序、單一 predictor、完整 predictor |
-| AB-01 | TTO 與已驗證引理互相促進 | A-only、B-only、A＋B，同預算 |
+## 完整成果所包含的工作
 
-這些是候選方向，不代表已選定首個資料集、模型、工具版本或資源配置。
+結構性 Auto-Lemma 連接命題生成、Success／Cost／Utility 學習、證明、編碼與原題求解。表示發現與生成式構造則把新結構連到精確工具和完整答案。資料集、權重、軌跡、引理與證書隨完整方法一同保存。
 
-## 先驗收架構，再報盲測成果
-
-| 編號 | 情境／問題 | 驗收內容 |
-|---|---|---|
-| SYS-01 | GPU 無回覆、延遲、故障、模型冷啟動 | CPU 不等推論；A 使用傳統規則；B 持續運行 |
-| SYS-02 | 有界佇列滿載、過期或錯作用域結果 | 無背壓等待，拒絕不適用建議與剪枝 |
-| SYS-03 | 錯誤策略、大量有效但無用引理 | A 的退步不改變 B；量測驗證／傳播成本 |
-| SYS-04 | B 單獨執行 vs B 與 ML 並行 | 檢查資源干擾、原題最終驗證與回傳延遲 |
-| SYS-05 | 相同全部資源的傳統 portfolio | 分離 ML 效益與額外資源效益 |
-| BLIND-01 | 凍結版本、封存資料、乾淨獨立重跑 | 最佳可重現 ≥10^5 目標、全體分布、失敗及退步、完整證據 |
-
-上述均未執行。不得把設計驗收清單稱為已通過測試。
-
-## TTO 機制及 Predictor 訓練候選
-
-| 編號 | 第一個可檢驗問題 | 主要產物 |
-|---|---|---|
-| TTO-C01 | 學習 destroy／partial construction 是否優於同預算規則／隨機修復？ | Witness 成功率與完整成本 |
-| TTO-D01 | 學習分解是否降低總工作量，而非只改善並行排程？ | Cubes、覆蓋證據、CPU／GPU 工作量 |
-| TTO-S01 | 已驗證結構變換是否抵銷生成與證明成本？ | Lemma／encoding bridge 與配對 solver 結果 |
-| PRED-S0 | 小型 success model 能否預測指定預算內的證明成功？ | 真實 attempts、模型、校準及 held-out 結果 |
-| PRED-U0 | Utility predictor 是否找到正的邊際求解收益？ | 配對干預資料與負效用紀錄 |
-| PRED-J0 | Joint success＋cost＋utility routing 是否改善原題成本？ | 消融與凍結盲測重跑 |
-| SYS-BOUND | 有限投機／份額保留的資源契約能否執行？ | Deadline、服務缺口、切換與交付開銷 |
-
-所有項目均為待執行規格，沒有訓練完成或實測加速的主張。
+非同步與 fallback 支撐這些方法運行；相關量測方法見 [Evaluation](../research/EVALUATION.md) 和 [架構文件](../research/ASYNC_FALLBACK.md)。
 
 ## 每次實驗紀錄
 

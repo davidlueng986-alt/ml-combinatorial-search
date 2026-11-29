@@ -27,25 +27,21 @@
 
 因此不能把「首次訓練 lemma success prediction」當作新穎性主張。候選貢獻在於：測試期生成、預算條件成功／成本預測、實際 solver utility、可驗證編碼及非同步運行的有效結合。
 
-## 第一版模型與擴展
+## 模型如何支撐結構發現
 
-### S0：小模型基線
+研究重心是理解「哪條新命題有希望被證出，而且能大幅改變原題的搜尋」。Predictor 與生成器、證明器及 solver 一起形成完整 Auto-Lemma 方法。
 
-從 proof attempt logs 抽取當時可見特徵：目標／前提大小、運算與量詞型態、subgoal 數、失敗次數、錯誤類型多樣性、嘗試相似性、已用預算、prover／tactic 設定。
+### 形式敘述與問題結構 encoder
 
-比較 logistic regression 和小型樹模型，先檢查是否校準、是否能改善實際資源分配。這是可真正訓練的 predictor，不要求先訓練新的基礎模型。不要預設資料足夠支持大型模型。
+輸入包含 Lean AST／token、local context／imports、原題的 solver 結構，以及決策當時可見的 proof-attempt history。可組合 formal-math encoder、圖模型與 adapter，讓模型同時理解命題、原題與求解狀態。
 
-### S1：形式敘述 encoder＋多個預測 head
+輸出包括多預算 success curve、time-to-proof／resource-cost 分布，以及對當前 solver 和已有引理集合的 utility。Success 與 utility 保持各自的學習目標，並透過共同的原題表示互相提供資訊。
 
-在 S0 基礎上加入 Lean AST／token、local context／imports、solver 結構特徵的 encoder。可使用已訓練 formal-math encoder 加小型 heads／adapter，或由資料量支持的小型 GNN；模型選擇由 learning curves 決定。
+### 簡單模型的角色
 
-輸出可為：
+Logistic regression 與小型樹模型提供便宜的參考。可用特徵包括目標／前提大小、量詞型態、subgoal 數、失敗次數、錯誤多樣性、嘗試相似性、已用預算和 prover 設定。
 
-- 多預算 success curve；
-- time-to-proof／resource-cost 分布；
-- 目前 solver 的 utility 或 utility ranking。
-
-共享 encoder 與獨立模型均需消融。Success 和 utility 的資料／標籤不同，不能將兩者用同一「good lemma」標籤混合。
+模型大小由要學到的結構決定。簡單模型是可選元件，研究直接對準完整 Auto-Lemma 成果。
 
 ### 測試期更新
 
@@ -104,15 +100,15 @@ V̂(a) = p̂_success(a) × Ê(下游可節省成本 | success, I, S, A) − Ê
 
 只最大化 success rate 容易偏向 trivial lemmas。應以原問題總效益為主，同時為高不確定、可能高價值的候選保留有限探索。
 
-## 評估與第一批可交付成果
+## 評估與完整成果
 
 - 依原問題 family、模板與依賴來源分割資料；同題 seeds、變量改名及同構變體不得跨 split 洩漏。
 - 衡量 Brier／log loss、校準曲線、不同預算及 prover 的表現、ranking utility。
 - 系統比較固定預算、規則排序、success-only、utility-only、joint predictor、joint＋TTO。
 - 主指標是同總資源下的原題 solved-rate／time-to-certificate；不是 classifier accuracy。
-- 對所有盲測案例保留結果，維持 ≥10^5 最佳可重現加速目標；先證明 predictor 有正的淨收益。
+- 對所有盲測案例保留結果，整個 Auto-Lemma 方法追求 ≥10^5 最佳可重現端到端加速。
 
-首批交付應依序包含：真實 attempt dataset、S0 訓練與校準結果、配對 utility dataset、joint routing 的凍結盲測重跑。當前狀態是規格完成，以上成果均尚未產生。
+完整成果包括能改善原題求解的 Auto-Lemma 系統，以及支撐它的真實 attempts、模型權重、utility 資料、端到端結果與 Lean 證據。當前狀態是研究設計，尚未產生訓練權重或求解結果。
 
 ## 來源
 
