@@ -28,6 +28,20 @@
 
 上述均未執行。不得把設計驗收清單稱為已通過測試。
 
+## TTO 機制及 Predictor 訓練候選
+
+| 編號 | 第一個可檢驗問題 | 主要產物 |
+|---|---|---|
+| TTO-C01 | 學習 destroy／partial construction 是否優於同預算規則／隨機修復？ | Witness 成功率與完整成本 |
+| TTO-D01 | 學習分解是否降低總工作量，而非只改善並行排程？ | Cubes、覆蓋證據、CPU／GPU 工作量 |
+| TTO-S01 | 已驗證結構變換是否抵銷生成與證明成本？ | Lemma／encoding bridge 與配對 solver 結果 |
+| PRED-S0 | 小型 success model 能否預測指定預算內的證明成功？ | 真實 attempts、模型、校準及 held-out 結果 |
+| PRED-U0 | Utility predictor 是否找到正的邊際求解收益？ | 配對干預資料與負效用紀錄 |
+| PRED-J0 | Joint success＋cost＋utility routing 是否改善原題成本？ | 消融與凍結盲測重跑 |
+| SYS-BOUND | 有限投機／份額保留的資源契約能否執行？ | Deadline、服務缺口、切換與交付開銷 |
+
+所有項目均為待執行規格，沒有訓練完成或實測加速的主張。
+
 ## 每次實驗紀錄
 
 - Experiment ID、日期、研究假說、對照組。

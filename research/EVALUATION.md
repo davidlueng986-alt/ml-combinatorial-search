@@ -50,7 +50,11 @@ SOTA baseline 必須在揭露盲測前依最新可重現結果選定完整 solve
 
 ## Fallback 與不退步評估
 
-依 [架構文件](ASYNC_FALLBACK.md) 記錄：
+依 [架構文件](ASYNC_FALLBACK.md) 記錄使用的保障模式：有限投機的加法界、有效服務份額的倍率界，或完整資源並行界。明確區分已證資源契約、實測工程 SLO 與模型估計。
+
+除原有觀察項目外，記錄 deadline 超時量、切換／恢復上界、baseline 服務曲線缺口，以及暫停對 wall-clock 策略的影響。需要保證的 τ、q、L、h、d 不能只從平均性能估計。
+
+依模式記錄：
 
 - B 單獨運行與並行受保護運行的端到端時間差。
 - CPU 因等待 GPU、future、模型 RPC、候選證明或佇列空間而停頓的時間；設計要求為 **0**。
@@ -78,3 +82,7 @@ SOTA baseline 必須在揭露盲測前依最新可重現結果選定完整 solve
 ## 前沿目標與外推
 
 維持 3-MOLS(10)、Ramsey R(3,10)／R(5,5) 等挑戰目標；正式跑之前核實原題與最新狀態。跨尺寸、問題族、工具的泛化分別評估。有限尺寸上的五個或更多數量級加速，不等於最壞情況漸近複雜度已轉為多項式。
+
+## Predictor 訓練與校準
+
+詳見 [LEMMA_PREDICTOR](LEMMA_PREDICTOR.md)。固定完整 B 預算的 timeout 可作「B 內成功」事件的負樣本，但不代表命題為假；提前停止與 time-to-proof 建模需按 censored observation 處理。除校準與 ranking 指標外，必須報告 routing 對原題 time-to-certificate 的真實淨效益。

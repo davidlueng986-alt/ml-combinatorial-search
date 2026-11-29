@@ -79,3 +79,20 @@
 3. 是否已有當前實例的生成—證明—注入—回饋迴圈，並評估負效用和多引理交互作用？
 4. 哪些 proof certificate／encoding bridges 能支援目標問題規模並接入 Lean 4？
 5. 各目標數學問題的最新精確狀態、最佳編碼及可重現 baseline 是甚麼？
+
+## 本次補充：TTO 機制與可訓練預測器
+
+查閱日期同為 2026-11-29。下列是方法先例，不是本專案重現結果或 10^5 倍加速證據。
+
+| 來源 | 與本專案的關係 | 本次核實範圍 |
+|---|---|---|
+| Rögnvaldsson et al., [Optimizing the Cost-Quality Tradeoff of Agentic Theorem Provers in Lean](https://arxiv.org/html/2606.04883v3), 2026 | 失敗軌跡的 logistic success predictor 與成本 routing；[官方訓練流程](https://github.com/eth-sri/optimizing-lean-agents) | 論文方法段及 repo README；未執行訓練 |
+| Lample et al., [HyperTree Proof Search](https://arxiv.org/html/2205.11491v1), 2022 | 從 proof-search 狀態訓練 critic | 方法段；不是 budget-calibrated lemma utility |
+| Wang et al., [DT-Solver](https://aclanthology.org/2023.acl-long.706/), 2023 | Proof-level value 與動態搜尋預算 | 出版摘要與書目 |
+| Chalumeau et al., [COMPASS](https://papers.nips.cc/paper_files/paper/2023/hash/18d3a2f3068d6c669dcae19ceca1bc24-Abstract-Conference.html), 2023 | Latent-conditioned policy 的測試期適應 | 論文摘要及方法檢索 |
+| Xu et al., [Neural LNS](https://arxiv.org/abs/2603.20801), 2026 | Destroy／repair 與神經約束啟發式；本專案 exact repair 是延伸提案 | 摘要與書目 |
+| Cai et al., [Learning Backdoors for MILPs](https://arxiv.org/abs/2401.10467), 2024 | MCTS 資料、GAT／對比學習；solver-dependent backdoors | 摘要與書目 |
+| Jha et al., [AlphaMapleSAT v2](https://arxiv.org/html/2401.13770v2), 2026 | Deductive MCTS cubing 的非 ML 對照 | 方法與實驗段；不可把並行 wall-time 等同總工作下降 |
+| Kirchweger et al., [Verified Graph Generation with SAT Modulo Symmetries and Lean](https://repositum.tuwien.at/handle/20.500.12708/231739), IJCAR 2026 | 高層圖規格、CNF、symmetry breaking、solver 的驗證連接 | 機構摘要與書目，未審核完整實作 |
+
+原始問題狀態、最新 SOTA baseline 及以上組件的具體可重現版本，仍須在實作及正式盲測前核實。

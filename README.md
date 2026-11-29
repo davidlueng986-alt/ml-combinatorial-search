@@ -31,7 +31,17 @@
 3. **明確保障前提。** 切回 VSIDS／lookahead 不會復原已被 ML 改變的搜尋歷程。受保護 baseline 的 CPU、記憶體、頻寬、I/O 及驗證資源必須有保障，才能推導 T_system ≤ T_baseline + ε_resource + δ_delivery。非同步不自動代表零資源干擾。
 4. **額外成本完整入帳。** 保護 baseline 的 wall-time 與整體 CPU／GPU 工作量分開衡量；同時比較相同總資源下的強傳統 solver／portfolio。
 
-詳見 [非同步架構與 fallback 保證邊界](research/ASYNC_FALLBACK.md)。這些是設計要求，尚未實作或驗收。
+詳見 [非同步架構與 fallback 保證](research/ASYNC_FALLBACK.md)：已補入有限投機的 T ≤ T_B + τ + h、有效服務份額的 T ≤ T_B/q + L + d，以及受保護並行的條件界。這些是明確假設下的推導與設計要求，尚未完成實機驗收。
+
+## 當前優先研究方法
+
+- **存在性構造：** ML 提出部分構造、選擇修復區域，SAT／CP 精確補全；以當前實例的衝突回饋更新 latent／adapter。
+- **完整求解：** 學習關鍵變量、backdoor 與 cubing；有覆蓋證據及完整證書時支援 UNSAT。
+- **結構突破：** 測試期生成可證引理、表示及對稱變換，用少量高價值知識減少大量搜尋。
+- **共用學習層：** 先比較便宜的 latent search、小型 adapter，再依淨收益擴大。
+- **必要訓練元件：** [Lemma Success／Cost／Utility Predictor](research/LEMMA_PREDICTOR.md)，從真實 proof attempts 與配對 solver 實驗訓練。
+
+此優先序是研究判斷，不是已知的 10^5 倍效果。訓練規格已建立，尚未產生本專案訓練權重。
 
 ## 成果判準
 

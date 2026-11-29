@@ -70,6 +70,20 @@ SAT 的 witness 可以逐項檢查；UNSAT／不存在性需完整證明，不�
 
 對照組：原 solver、傳統預處理／cuts、生成但不做 learned ranking、只加 success predictor、只加 utility predictor、完整系統、完整系統＋TTO。各組均包含相應生成和驗證開銷。
 
+## 訓練 Lemma Success／Cost／Utility Predictor
+
+這是核心實作項，詳細模型、資料、timeout 標籤與評估見 [LEMMA_PREDICTOR](LEMMA_PREDICTOR.md)。成功預測的目標是「指定 prover 在剩餘預算內證出這條引理」，不是判定數學真值；utility 則是對原問題求解的邊際效益。
+
+已有直接先例：2026 的 Lean agent routing 工作以失敗軌跡特徵訓練 logistic regression，預測下一次證明嘗試的成功率，並估計成本。[5] 本專案將此延伸到形式命題、預算、工具狀態與 solver 實際效用，是否有新穎性及優勢須實驗確認。
+
+### 潛力評估
+
+最有價值的目標是：可以用相對簡潔的結構推理證出，並在大量後續分支重用的引理。其生成、證明、轉換與驗證成本必須低於省掉的工作。
+
+已證的蘊涵引理不改變合法解集合；它能透過傳播與推理重用減少搜尋。若證明新引理本身與原題同樣困難，就只是搬移成本。同一證明系統中，所有 lemma 子證明都要計入完整證據，不能靠重新命名規避證明大小或時間限制。
+
+使用 Lean 中的高層計數／代數論證、合法輔助定義或更好的表示，可能帶來不同的推理效率；編碼與證書橋接仍是必要工作。這是高上限研究假說，尚非已證明的通用數量級突破。
+
 ## 已有工作與本專案問題
 
 - Rawson et al. 已研究學習式 lemma utility、生成與選擇；實驗場景為 condensed detachment ATP。[1]
@@ -84,3 +98,5 @@ SAT 的 witness 可以逐項檢查；UNSAT／不存在性需完整證明，不�
 [2] Onda et al., [LeanConjecturer](https://arxiv.org/abs/2506.22005), 2025.  
 [3] Kasaura et al., [Discovering New Theorems via LLMs with In-Context Proof Learning in Lean](https://arxiv.org/abs/2509.14274), 2025；查閱版本 v4（2026）。  
 [4] Lean 官方：[BVDecide](https://lean-lang.org/doc/api/Lean/Elab/Tactic/BVDecide.html)、[Validating a Lean Proof](https://lean-lang.org/doc/reference/latest/ValidatingProofs/)。
+
+[5] Rögnvaldsson et al., [Optimizing the Cost-Quality Tradeoff of Agentic Theorem Provers in Lean](https://arxiv.org/html/2606.04883v3), 2026；[官方程式庫](https://github.com/eth-sri/optimizing-lean-agents)。
