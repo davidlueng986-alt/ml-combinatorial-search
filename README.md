@@ -3,7 +3,32 @@
 **Machine learning for exact combinatorial solving: target ≥100,000× best-case end-to-end speedup, independently rerun on blind data.**
 
 建立日期：2026-11-29（Asia/Taipei）  
-狀態：研究初始化；以下是目標、初步假說與候選路線，尚未有本專案實驗結果。
+狀態：CaDiCaL、非同步奇偶引理、Lean 4 重播與三頭模型已實作。獨立盲測以結果紀錄為準。
+
+## 執行 CaDiCaL 求解器
+
+Linux、C++17、Python 3.12、Lean 4.19 與基本構建工具。`lean-toolchain` 固定 Lean 版本，`scripts/build.sh` 固定 CaDiCaL 原始碼和核驗器。CUDA 選用環境中已安裝的 PyTorch。
+
+```bash
+python -m pip install -r requirements.txt
+bash scripts/build.sh
+python -m mlcs solve --backend cadical --mode learned --input instance.cnf --evidence runs/learned
+python -m mlcs verify --input instance.cnf --evidence runs/learned
+```
+
+`--mode baseline` 執行純 CaDiCaL，`gauss` 加上獨立的經典 GF(2) 消元，`rule` 使用與 ML 相同的提案機制和規則排序，`frozen` 使用凍結權重，`learned` 使用實例內的查證回饋。GPU 在 `learned --device cuda` 中計算活躍奇偶圖的兩兩交集和三頭模型的分數。原版 CaDiCaL 由獨立 CPU 程序運行。增強通道透過 IPASIR-UP 接收已經 Lean 核對的子句，兩邊以第一個通過完整證據重播的答案結束。
+
+SAT 證據包含原 CNF 上的一組完整變量值。UNSAT 證據可以是原 CNF 的 LRAT、經過引理重播再附 LRAT，或有證據的空奇偶式。`certificate.json` 保存原輸入和證據 SHA-256，`result.json` 保存勝出通道、CPU/GPU 工作和錯誤。Lean 證明核對器的 soundness，執行以同源編譯出的核對器重播資料。
+
+```bash
+python -m unittest discover -s tests -v
+python -m experiments.train --out runs/training --cases 40 --jobs 4
+python -m experiments.benchmark --inputs experiments/blind --out runs/benchmark \
+  --weights models/parity.json --timeout 6 --modes baseline gauss rule learned frozen
+```
+
+現有權重從 40 題真實求解軌跡的 440 個提案訓練，其中 200 個有配對完成時間。成本標籤來自 Lean 重播，效用標籤比較同 seed、有無預先匯入引理的完整 CPU 執行。現階段配對位置是求解開始處。已驗證縮小循環代表可查證的推理能力，實際速度由獨立報表量度。[模型權重](models/parity.json) · [訓練紀錄](experiments/results/2026-12-04/training.json)
+
 
 ## 核心目標
 
@@ -62,7 +87,7 @@
 
 Latent search、adapter、分支評分和工程優化按它們對上述主線的幫助使用。[Lemma Success／Cost／Utility Predictor](research/LEMMA_PREDICTOR.md) 是 Auto-Lemma 主線的一部分，學習哪些命題值得投入、可能帶來甚麼結構收益。
 
-這是當前的技術直覺與研究判斷。模型與完整求解成果尚待實作。
+這些仍是研究方向。現有實作覆蓋可重用的奇偶關係、證據重播與三頭路由。
 
 ## 成果判準
 
@@ -72,7 +97,7 @@ Latent search、adapter、分支評分和工程優化按它們對上述主線的
 - **ML 的貢獻：** 對照強傳統方法、同預算非 ML 搜尋，以及關閉適應／生成／預測器的消融。
 - **泛化：** 從可重現的困難實例梯度進入前沿問題；跨尺寸、結構、問題族和求解器的能力分別測量。
 
-完整指標與成本口徑見 [Evaluation](research/EVALUATION.md)。目前沒有可宣稱的加速倍數、已解前沿問題或已完成 solver／Lean 實作。
+完整指標與成本口徑見 [Evaluation](research/EVALUATION.md)。100,000× 仍是研究目標。
 
 ## 工作區
 
