@@ -6,7 +6,7 @@ import subprocess
 import sys
 import unittest
 
-from experiments.cases import incidence
+from experiments.cases import guarded_incidence, incidence
 from mlcs.cnf import CNF, dump_json
 from mlcs.parity import RowStore, Step
 from mlcs.solve import prepare_native
@@ -85,6 +85,28 @@ class SolverTests(unittest.TestCase):
             self.assertGreater(result["imports_used"], 0)
             subprocess.run(["build/replay", "unsat", source, result["artifact"], result["lrat"]],
                            check=True, capture_output=True)
+
+    def test_recover_hidden_parity_and_reject_wrong_pivot(self):
+        cnf = guarded_incidence(24, 540111, True)
+        bank = RowStore(cnf, recover=True)
+        proved_rows = [resolved for step in bank.guesses if (resolved := bank.complete(step)) is not None]
+        self.assertEqual(len(proved_rows), 24)
+        self.assertTrue(all(row.resolutions and bank.supports(row) for row in proved_rows))
+        rows = [bank.insert(row) for row in proved_rows]
+        outputs, model = bank.eliminate(rows)
+        self.assertIsNone(model)
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, evidence = root / "original.cnf", root / "proof.json"
+            source.write_text(cnf.text())
+            bundle = bank.bundle(outputs)
+            dump_json(evidence, bundle)
+            command = ["build/replay", "parity", source, evidence]
+            subprocess.run(command, capture_output=True, check=True)
+            premise = next(s for s in bundle["steps"] if s.get("resolutions"))
+            premise["resolutions"][0][0] = cnf.variables + 1
+            dump_json(evidence, bundle)
+            self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
 
     def test_z3_bitvector_witness_and_refutation(self):
         with TemporaryDirectory() as folder:

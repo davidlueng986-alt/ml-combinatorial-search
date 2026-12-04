@@ -1,6 +1,7 @@
 import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 import json
 from pathlib import Path
 import random
@@ -12,10 +13,10 @@ import numpy as np
 
 from mlcs.cnf import CNF, digest, dump_json
 from mlcs.discovery import proposals, ROOT
-from mlcs.parity import RowStore, Step, row_features
+from mlcs.parity import RowStore, row_features
 from mlcs.policy import Predictor, fit
 
-from .cases import incidence
+from .cases import guarded_incidence, incidence
 
 
 def native_measure(root, formula, seed, timeout, verify_base=None, bundle=None, trace=False):
@@ -43,24 +44,28 @@ def native_measure(root, formula, seed, timeout, verify_base=None, bundle=None, 
 
 
 def collect_case(args):
-    i, directory, timeout = args
+    i, directory, timeout, recover = args
     root = Path(directory) / f"train-{i:02d}"
     seed = 100_001 + i
     n = 16 + 2 * (i % 14)
-    f = incidence(n, seed, bool(i % 2), bool(i % 3 == 1))
+    f = (guarded_incidence(n, seed, bool(i % 2)) if recover and i % 3
+         else incidence(n, seed, bool(i % 2), bool(i % 3 == 1)))
     baseline, trace = native_measure(root / "baseline", f, seed, timeout, trace=True)
     activity = Counter(abs(int(lit)) for lit in trace.split() if lit != "0")
-    bank = RowStore(f)
-    valid = [j for g in bank.guesses if bank.supports(g) if (j := bank.insert(g)) is not None]
+    bank = RowStore(f, recover=recover)
+    valid = [j for g in bank.guesses if (s := bank.complete(g)) is not None if (j := bank.insert(s)) is not None]
     # Positive candidates come from the current trace-supported incidence graph.
     pairs, features = proposals(bank, valid, activity, None, set())
     g = random.Random(seed)
     trials = g.sample(list(zip(pairs, features, strict=True)), min(len(pairs), 5))
     # Hard negatives and input candidates with and without complete support.
     for step in g.sample(bank.guesses, min(len(bank.guesses), 6)):
-        s = step
-        if g.random() < .6 and len(step.source)>1:
-            s = Step(step.row, step.source[1:])
+        s = bank.complete(step) or step
+        drop = g.random() < .6
+        if drop and s.resolutions:
+            s = replace(s, resolutions=s.resolutions[1:])
+        elif drop and len(step.source)>1:
+            s = replace(s, source=s.source[1:])
         idx = bank.insert(s)
         # A corrupted input needs its own proof entry with the intended support.
         if idx is None:
@@ -80,7 +85,7 @@ def collect_case(args):
         bundle = bank.bundle([idx])
         # Input candidates duplicate existing parity clauses. Recheck the row via
         # its generated clauses even when no export would be beneficial in search.
-        repeated_input = not bundle["clauses"] or key is None
+        repeated_input = not bundle["clauses"] or (key is None and not bank.steps[idx].resolutions)
         if repeated_input:
             from mlcs.parity import clauses_for
             target = len(bundle["steps"]) - 1
@@ -120,11 +125,12 @@ def main():
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--timeout", type=float, default=2)
     p.add_argument("--device", choices=["cpu","cuda"], default="cpu")
+    p.add_argument("--recover-parity", action="store_true")
     args = p.parse_args()
     args.out.mkdir(parents=True)
     start = time.perf_counter()
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
-        rows = [x for found in pool.map(collect_case, ((i, str(args.out), args.timeout)
+        rows = [x for found in pool.map(collect_case, ((i, str(args.out), args.timeout, args.recover_parity)
                                                        for i in range(args.cases))) for x in found]
     data_s = time.perf_counter() - start
     train = [r for r in rows if r["case"] % 5 != 0]
@@ -133,6 +139,8 @@ def main():
     weights = fit(train, device=args.device)
     fit_s = time.perf_counter() - start_fit
     weights["training_cases"] = args.cases
+    if args.recover_parity:
+        weights["resolution_training"] = True
     path = args.out / "parity.json"
     dump_json(path, weights)
     predictor = Predictor(path, "cpu")

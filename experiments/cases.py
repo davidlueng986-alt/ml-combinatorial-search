@@ -1,5 +1,6 @@
 from itertools import combinations, product
 import random
+from collections import defaultdict
 
 from mlcs.cnf import CNF
 from mlcs.parity import clauses_for
@@ -40,6 +41,26 @@ def incidence(size, seed, contradiction, mixed=False):
             clauses.append(tuple(clause))
     randomizer.shuffle(clauses)
     return CNF(len(edges), tuple(clauses))
+
+
+def guarded_incidence(size, seed, contradiction):
+    """Replace missing parity blockers with two clauses sharing a hidden gate."""
+    source = incidence(size, seed, contradiction)
+    rng = random.Random(seed + 43)
+    scopes = defaultdict(list)
+    for clause in source.clauses:
+        scopes[tuple(map(abs, clause))].append(clause)
+    result = []
+    for i, clauses in enumerate(scopes.values()):
+        rng.shuffle(clauses)
+        for j, clause in enumerate(clauses):
+            if j < 1 + (i % 2):
+                gate = source.variables + rng.randrange(1, 6)
+                result.extend([(*clause, gate), (*clause, -gate)])
+            else:
+                result.append(clause)
+    rng.shuffle(result)
+    return CNF(source.variables + 5, tuple(result))
 
 
 def random_cnf(size, seed):

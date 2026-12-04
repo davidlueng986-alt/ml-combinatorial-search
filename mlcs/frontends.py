@@ -644,6 +644,7 @@ def solve_frontend(args):
         mode=args.mode,
         weights=args.weights,
         device=args.device,
+        recover_parity=args.recover_parity,
         timeout=args.timeout,
         seed=args.seed,
         started=started,

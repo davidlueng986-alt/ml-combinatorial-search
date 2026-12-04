@@ -10,6 +10,7 @@ on:
       - 'scripts/**'
       - 'tests/**'
       - 'experiments/blind/**'
+      - 'experiments/guarded/**'
       - '.github/workflows/verify.yml'
   workflow_dispatch:
 
@@ -50,4 +51,18 @@ jobs:
         with:
           name: independent-solver-results
           path: runs/receipt
+          retention-days: 30
+      - name: Independent guarded parity benchmark
+        if: ${{ hashFiles('experiments/guarded/manifest.json') != '' }}
+        run: |
+          bash scripts/build-kissat-control.sh
+          python -m experiments.benchmark --inputs experiments/guarded --out runs/guarded-hosted \
+            --weights models/guarded-parity.json --recover-parity --timeout 8 \
+            --modes baseline gauss kissat rule learned frozen
+          python -m experiments.export_evidence --run runs/guarded-hosted --out runs/guarded-receipt
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && hashFiles('runs/guarded-receipt/**') != '' }}
+        with:
+          name: guarded-parity-results
+          path: runs/guarded-receipt
           retention-days: 30

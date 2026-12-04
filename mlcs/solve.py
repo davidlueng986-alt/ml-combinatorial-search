@@ -130,7 +130,7 @@ def collect_trace(p, output, partial):
 
 
 def race_cnf(input_path, output, *, mode, weights, device, timeout, seed, started=None,
-             native_backend=None, source=None, frontends=None):
+             native_backend=None, source=None, frontends=None, recover_parity=False):
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=False)
     cpu_before = tuple(resource.getrusage(who) for who in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN))
@@ -173,9 +173,11 @@ def race_cnf(input_path, output, *, mode, weights, device, timeout, seed, starte
     worker = None
     if mode != "baseline":
         with (worker_folder / "stderr.log").open("wb") as err:
-            worker = race.process([sys.executable, "-m", "mlcs.discovery", str(normalized), str(worker_folder),
-                                   mode, str(weights), device, str(timeout)],
-                                  stdout=subprocess.DEVNULL, stderr=err)
+            command = [sys.executable, "-m", "mlcs.discovery", str(normalized), str(worker_folder),
+                       mode, str(weights), device, str(timeout)]
+            if recover_parity:
+                command.append("--recover-parity")
+            worker = race.process(command, stdout=subprocess.DEVNULL, stderr=err)
     try:
         with trace.open("wb", buffering=0) as stream:
             while time.perf_counter() < race.deadline:
@@ -249,7 +251,8 @@ def race_cnf(input_path, output, *, mode, weights, device, timeout, seed, starte
                 if result:
                     break
                 if len(completed) == len(native_extra) and not checks and (worker is None or worker.poll() is not None):
-                    break
+                    if all(path in considered for path in worker_folder.glob("ready-*.json")):
+                        break
                 time.sleep(0.002)
     finally:
         verified_time = time.perf_counter()
@@ -319,6 +322,7 @@ def main():
     solve.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     solve.add_argument("--timeout", type=float, default=60)
     solve.add_argument("--seed", type=int, default=0)
+    solve.add_argument("--recover-parity", action="store_true")
     for verb in (solve, verbs.add_parser("verify")):
         verb.add_argument("--backend", choices=["cadical", "z3", "cpsat"], default="cadical")
         verb.add_argument("--input", type=Path, required=True)
@@ -335,5 +339,6 @@ def main():
         return
     else:
         _, stats = race_cnf(args.input, args.evidence, mode=args.mode, weights=args.weights,
-                            device=args.device, timeout=args.timeout, seed=args.seed)
+                            device=args.device, timeout=args.timeout, seed=args.seed,
+                            recover_parity=args.recover_parity)
     print(json.dumps(stats, sort_keys=True))

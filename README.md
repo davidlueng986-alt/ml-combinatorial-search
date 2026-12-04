@@ -20,6 +20,8 @@ python -m mlcs verify --input instance.cnf --evidence runs/learned
 
 SAT 證據包含原 CNF 上的一組完整變量值。UNSAT 證據可以是原 CNF 的 LRAT、經過引理重播再附 LRAT，或有證據的空奇偶式。`certificate.json` 保存原輸入和證據 SHA-256，`result.json` 保存勝出通道、CPU/GPU 工作和錯誤。Lean 證明核對器的 soundness，執行以同源編譯出的核對器重播資料。
 
+`--recover-parity` 會從原 CNF 搜尋被條件子句遮蔽的奇偶關係。例如 `(C ∨ g) ∧ (C ∨ ¬g)` 一次推出所有分支共用的 `C`。候選由活躍軌跡排序，缺少的 parity blocker 可用短 resolution 證明補足，隨後做 GF(2) 消元。每條 blocker 的兩個原始前提與消去的變量一同交給 Lean。經典 `gauss` 也可開啟同一恢復機制，量出模型排序的邊際效果。隨附 [擴充權重](models/guarded-parity.json)。
+
 ```bash
 python -m unittest discover -s tests -v
 python -m experiments.train --out runs/training --cases 40 --jobs 4

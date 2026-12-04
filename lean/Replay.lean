@@ -118,8 +118,20 @@ theorem row_clause_sound (a : Assignment) (r : Row) (c : Clause)
     rw [he, show parity (r.vars.map a) = r.rhs from hr] at hp
     simp at hp
 
-def rowInput (f : Array Clause) (r : Row) (indices : List Nat) : Bool :=
-  r.clauses.all fun c => indices.any fun i => (f[i]?).any fun d => d.all fun lit => c.contains lit
+structure Resolution where
+  pivot : Nat
+  positive : Nat
+  negative : Nat
+
+def resolutionCovers (f : Array Clause) (c : Clause) (res : Resolution) : Bool :=
+  (f[res.positive]?).any fun pos => (f[res.negative]?).any fun neg =>
+    pos.all (fun lit => lit == (res.pivot, true) || c.contains lit) &&
+    neg.all (fun lit => lit == (res.pivot, false) || c.contains lit)
+
+def rowInput (f : Array Clause) (r : Row) (indices : List Nat) (resolutions : List Resolution) : Bool :=
+  r.clauses.all fun c =>
+    (indices.any fun i => (f[i]?).any fun d => d.all fun lit => c.contains lit) ||
+    resolutions.any (resolutionCovers f c)
 
 theorem eval_of_mem {a : Assignment} {f : CNF Nat} (h : f.eval a = true) {c : Clause}
     (hc : c ∈ f) : c.eval a = true :=
@@ -130,8 +142,37 @@ theorem eval_of_subset (a : Assignment) {c d : Clause}
   obtain ⟨l, hl, he⟩ := List.any_eq_true.mp hd
   exact List.any_eq_true.mpr ⟨l, hs l hl, he⟩
 
-theorem row_input_sound (f : Array Clause) (r : Row) (ids : List Nat) (a : Assignment)
-    (h : rowInput f r ids = true) (hf : CNF.eval a f.toList = true) : r.holds a := by
+theorem eval_of_cover (a : Assignment) {c d : Clause} (v : Nat) (b : Bool)
+    (hs : d.all (fun lit => lit == (v, b) || c.contains lit) = true)
+    (hd : d.eval a = true) (hb : a v = !b) : c.eval a = true := by
+  obtain ⟨lit, hm, he⟩ := List.any_eq_true.mp hd
+  have hc := List.all_eq_true.mp hs lit hm
+  simp only [Bool.or_eq_true, beq_iff_eq, List.contains_iff_mem] at hc
+  rcases hc with rfl | hc
+  · change (a v == b) = true at he
+    cases b <;> simp [hb] at he
+  · exact List.any_eq_true.mpr ⟨lit, hc, he⟩
+
+theorem resolution_covers_sound (f : Array Clause) (c : Clause) (res : Resolution)
+    (a : Assignment) (hf : CNF.eval a f.toList = true)
+    (h : resolutionCovers f c res = true) : c.eval a = true := by
+  cases ep : f[res.positive]? with
+  | none => simp [resolutionCovers, ep] at h
+  | some pos =>
+    cases en : f[res.negative]? with
+    | none => simp [resolutionCovers, ep, en] at h
+    | some neg =>
+      simp only [resolutionCovers, ep, en, Option.any_some, Bool.and_eq_true] at h
+      have mp : pos ∈ f.toList := List.mem_of_getElem? (by simpa using ep)
+      have mn : neg ∈ f.toList := List.mem_of_getElem? (by simpa using en)
+      cases ha : a res.pivot with
+      | false => exact eval_of_cover a res.pivot true h.1 (eval_of_mem hf mp) ha
+      | true => exact eval_of_cover a res.pivot false h.2 (eval_of_mem hf mn) ha
+
+theorem row_input_sound (f : Array Clause) (r : Row) (ids : List Nat)
+    (resolutions : List Resolution) (a : Assignment)
+    (h : rowInput f r ids resolutions = true) (hf : CNF.eval a f.toList = true) :
+    r.holds a := by
   unfold Row.holds
   by_cases hn : parity (r.vars.map a) = r.rhs
   · exact hn
@@ -142,23 +183,27 @@ theorem row_input_sound (f : Array Clause) (r : Row) (ids : List Nat) (a : Assig
     refine List.mem_map.mpr ⟨bs, List.mem_filter.mpr ⟨?_, ?_⟩, rfl⟩
     · simpa [bs] using mem_patterns bs
     · simpa [bs] using hn
-  obtain ⟨i, _, hi⟩ := List.any_eq_true.mp (List.all_eq_true.mp h c hmem)
-  cases e : f[i]? with
-  | none => simp [e] at hi
-  | some d =>
-    simp [e] at hi
-    have hd : d ∈ f.toList := by
-      apply List.mem_of_getElem?
-      simpa using e
-    have ht := eval_of_subset a (by simpa using hi) (eval_of_mem hf hd)
-    simp [c, bs, eval_block_self] at ht
+  have accepted := List.all_eq_true.mp h c hmem
+  simp only [Bool.or_eq_true] at accepted
+  have ht : c.eval a = true := by
+    rcases accepted with direct | derived
+    · obtain ⟨i, _, hi⟩ := List.any_eq_true.mp direct
+      cases e : f[i]? with
+      | none => simp [e] at hi
+      | some d =>
+        simp [e] at hi
+        have hd : d ∈ f.toList := List.mem_of_getElem? (by simpa using e)
+        exact eval_of_subset a (by simpa using hi) (eval_of_mem hf hd)
+    · obtain ⟨res, _, hr⟩ := List.any_eq_true.mp derived
+      exact resolution_covers_sound f c res a hf hr
+  simp [c, bs, eval_block_self] at ht
 
 inductive Step where
-  | given (row : Row) (indices : List Nat)
+  | given (row : Row) (indices : List Nat) (resolutions : List Resolution)
   | add (left right : Nat)
 
 def rowStep (f : Array Clause) (known : Array Row) : Step → Option Row
-  | .given r ids => if rowInput f r ids then some r else none
+  | .given r ids resolutions => if rowInput f r ids resolutions then some r else none
   | .add i j => do
     let r ← known[i]?
     let s ← known[j]?
@@ -171,11 +216,11 @@ theorem row_step_sound (f : Array Clause) (rs : Array Row) (st : Step) (r : Row)
     (a : Assignment) (hf : CNF.eval a f.toList = true) (hs : RowsHold rs a)
     (h : rowStep f rs st = some r) : r.holds a := by
   cases st with
-  | given s ids =>
+  | given s ids resolutions =>
     simp only [rowStep] at h
     split at h
     · cases h
-      exact row_input_sound f r ids a (by assumption) hf
+      exact row_input_sound f r ids resolutions a (by assumption) hf
     · contradiction
   | add i j =>
     cases ei : rs[i]? <;> cases ej : rs[j]? <;> simp [rowStep, ei, ej] at h
@@ -304,7 +349,15 @@ def readStep (j : Json) : Except String Step := do
   else if kind == "given" then
     let vars ← j.getObjValAs? (List Nat) "vars"
     if vars.length > 6 then throw "source parity width exceeds replay format"
-    return .given ⟨vars, ← j.getObjValAs? Bool "rhs"⟩ (← j.getObjValAs? (List Nat) "support")
+    let resolutions ← match j.getObjVal? "resolutions" with
+      | .error _ => pure []
+      | .ok encoded => do
+        let raw ← fromJson? (α := List (List Nat)) encoded
+        raw.mapM fun values => match values with
+          | [pivot, pos, neg] => pure ⟨pivot, pos, neg⟩
+          | _ => throw "invalid resolution support"
+    return .given ⟨vars, ← j.getObjValAs? Bool "rhs"⟩
+      (← j.getObjValAs? (List Nat) "support") resolutions
   else throw "unknown parity proof step"
 
 def readImports (j : Json) : Except String (List Step × List (Nat × Clause)) := do

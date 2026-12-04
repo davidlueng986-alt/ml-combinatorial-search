@@ -73,7 +73,7 @@ def join_imports(bundles, requests):
 
 
 def remap_lrat(source, target, initial_count, origins):
-    """Hoist certified external inputs, and reindex the all-RUP CaDiCaL trace."""
+    """Densify proof IDs and, for all-RUP traces, hoist certified external inputs."""
     external = {old: initial_count + i + 1 for i, (old, _) in enumerate(origins)}
     n = initial_count + len(external)
     if len(external) != len(origins) or any(i <= initial_count for i in external):
@@ -101,9 +101,9 @@ def remap_lrat(source, target, initial_count, origins):
             hints = list(map(int, words[boundary + 1:-1]))
             if old in external or old <= initial_count or old in derived or words[-1] != "0":
                 raise ValueError("ambiguous LRAT ID")
-            if any(h <= 0 for h in hints):
+            if origins and any(h <= 0 for h in hints):
                 raise ValueError("external-clause hoisting requires a RUP-only trace")
-            new_hints = [map_id(h) for h in hints]
+            new_hints = [map_id(h) if h > 0 else -map_id(-h) for h in hints]
             n += 1
             derived[old] = n
             lits = " ".join(words[1:boundary + 1])

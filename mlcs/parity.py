@@ -1,6 +1,6 @@
 from collections import Counter, defaultdict
-from dataclasses import dataclass
-from itertools import product
+from dataclasses import dataclass, replace
+from itertools import combinations, product
 from math import log1p
 
 
@@ -34,19 +34,22 @@ class Step:
     row: Equation
     source: tuple[int, ...] = ()
     parents: tuple[int, int] | None = None
+    resolutions: tuple[tuple[int, int, int], ...] = ()
 
 
 class RowStore:
-    def __init__(self, formula):
+    def __init__(self, formula, recover=False):
         self.formula = formula
+        self.recover = recover
         self.steps = []
         self.keys = {}
         footprints = defaultdict(dict)
         self.occurrences = Counter()
-        self.original = set()
+        self.original = {}
+        self.projections = None
         for i, c in enumerate(formula.clauses):
             key = frozenset(c)
-            self.original.add(key)
+            self.original.setdefault(key, i)
             self.occurrences.update(abs(x) for x in key)
             if 2 <= len(key) <= 5 and len({abs(x) for x in key}) == len(key):
                 scope = tuple(sorted(map(abs, key)))
@@ -56,14 +59,60 @@ class RowStore:
         for vs, groups in footprints.items():
             for bad, found in groups.items():
                 required = 1 << (len(vs) - 1)
-                if len(found) >= max(2, required - 1):
+                if len(found) >= max(2, required - (2 if recover else 1)):
                     self.guesses.append(Step(Equation(vs, not bad), tuple(found.values())))
 
     def supports(self, step):
         """The cheap, independent premise check mirrors the certified rule."""
         c = [frozenset(self.formula.clauses[i]) for i in step.source]
+        for pivot, pos, neg in step.resolutions:
+            resolved = (frozenset(self.formula.clauses[pos]) - {pivot}) | (
+                frozenset(self.formula.clauses[neg]) - {-pivot}
+            )
+            c.append(resolved)
         return all(any(d <= set(block) for d in c)
                    for block in clauses_for(step.row.variables, step.row.rhs))
+
+    def complete(self, step):
+        """Try to reconstruct the missing parity blockers with short resolution proofs."""
+        if self.supports(step):
+            return step
+        if not self.recover:
+            return None
+        if self.projections is None:
+            self.projections = defaultdict(dict)
+            for clause, index in self.original.items():
+                if len(clause) > 6:
+                    continue
+                for lit in sorted(clause):
+                    self.projections[clause - {lit}][lit] = index
+        source = list(step.source)
+        known = {frozenset(self.formula.clauses[i]) for i in source}
+        resolutions = list(step.resolutions)
+        for block in clauses_for(step.row.variables, step.row.rhs):
+            target = frozenset(block)
+            if any(clause <= target for clause in known):
+                continue
+            subsets = [frozenset(items) for size in range(len(block), -1, -1)
+                       for items in combinations(block, size)]
+            if (direct := next((c for c in subsets if c in self.original), None)) is not None:
+                source.append(self.original[direct])
+                known.add(direct)
+                continue
+            if (resolution := self.resolution(subsets)) is None:
+                return None
+            resolutions.append(resolution)
+        return replace(step, source=tuple(source), resolutions=tuple(resolutions))
+
+    def resolution(self, subsets):
+        seen = {}
+        for c in subsets:
+            for lit, index in self.projections.get(c, {}).items():
+                if -lit in seen:
+                    opposite = seen[-lit]
+                    return (lit, index, opposite) if lit > 0 else (-lit, opposite, index)
+                seen.setdefault(lit, index)
+        return None
 
     def insert(self, step):
         key = step.row.key()
@@ -87,8 +136,11 @@ class RowStore:
             item = self.steps[idx]
             mapping[idx] = len(proof)
             if item.parents is None:
-                proof.append(dict(kind="given", vars=[v - 1 for v in item.row.variables],
-                                  rhs=item.row.rhs, support=item.source))
+                entry = dict(kind="given", vars=[v - 1 for v in item.row.variables],
+                             rhs=item.row.rhs, support=item.source)
+                if item.resolutions:
+                    entry["resolutions"] = [[pivot - 1, pos, neg] for pivot, pos, neg in item.resolutions]
+                proof.append(entry)
             else:
                 i, j = item.parents
                 proof.append(dict(kind="add", left=mapping[i], right=mapping[j]))

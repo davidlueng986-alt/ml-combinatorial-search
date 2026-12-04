@@ -54,13 +54,14 @@ def run(args):
         stopped = True
 
     signal.signal(signal.SIGTERM, stop)
-    policy = Predictor(args.weights, args.device) if args.mode in ("learned", "frozen") else None
+    policy = None
     metadata = dict(mode=args.mode, device=args.device, proposals=0, rejected=0,
-                    verified_batches=0, trace_clauses=0, gpu_kernel_seconds=0.0,
-                    gpu_worker_wall_seconds=0.0)
+                    verified_batches=0, trace_clauses=0, recovered_rows=0, gpu_kernel_seconds=0.0,
+                    gpu_worker_wall_seconds=0.0, device_ready=False)
+    dump_json(folder / "worker.json", metadata)
     sequence = 0
     formula = load(args.cnf)
-    bank = RowStore(formula)
+    bank = RowStore(formula, recover=args.recover_parity)
 
     def publish(outputs, model=None):
         nonlocal sequence
@@ -96,10 +97,15 @@ def run(args):
         dump_json(folder / "worker.json", metadata)
 
     try:
+        if args.mode in ("learned", "frozen"):
+            policy = Predictor(args.weights, args.device)
+        metadata["device_ready"] = True
+        metrics()
         if args.mode == "gauss":
-            indices = [bank.insert(s) for s in sorted(
+            indices = [bank.insert(proved) for s in sorted(
                 bank.guesses, key=lambda s: (len(s.row.variables), s.row.variables, s.row.rhs))
-                if bank.supports(s)]
+                if (proved := bank.complete(s)) is not None]
+            metadata["recovered_rows"] = sum(bool(s.resolutions) for s in bank.steps)
             outputs, model = bank.eliminate([i for i in indices if i is not None])
             publish(outputs[:128], model)
             return
@@ -113,6 +119,7 @@ def run(args):
         deadline = started + args.budget
         idle_rounds, iteration = 0, 0
         while not stopped and time.perf_counter() < deadline and idle_rounds < 18:
+            restored = []
             fresh = 0
             if trace.exists():
                 with trace.open() as src:
@@ -148,14 +155,17 @@ def run(args):
                 for k in batch:
                     step = pending[k]
                     metadata["proposals"] += 1
-                    verified = bank.supports(step)
+                    proved = bank.complete(step)
                     width = len(step.row.variables)
-                    outcomes[width][0] += int(verified)
+                    outcomes[width][0] += int(proved is not None)
                     outcomes[width][1] += 1
-                    if verified:
-                        idx = bank.insert(step)
+                    if proved is not None:
+                        metadata["recovered_rows"] += bool(proved.resolutions)
+                        idx = bank.insert(proved)
                         if idx is not None:
                             active.append(idx)
+                            if proved.resolutions:
+                                restored.append(idx)
                     else:
                         metadata["rejected"] += 1
                 consumed = set(batch)
@@ -171,7 +181,7 @@ def run(args):
                     scores = [-len(s.row.variables) + 0.01 * f[8] for (_, s), f in zip(pairs, features)]
                 queue = sorted(range(len(pairs)), key=lambda k: (
                     bool(pairs[k][1].row.variables), -scores[k], k))[:24]
-                output = []
+                output = restored
                 for k in queue:
                     key, step = pairs[k]
                     tried.add(key)
@@ -187,6 +197,8 @@ def run(args):
                 publish(output)
                 idle_rounds = 0
             else:
+                if restored:
+                    publish(restored)
                 idle_rounds = 0 if pending or fresh else idle_rounds + 1
             # Seek multi-row consequences on the graph selected from this trace.
             if iteration in (2, 6, 14) and len(active) > 1:
@@ -204,6 +216,9 @@ def run(args):
             iteration += 1
             metrics()
             time.sleep(0.012 if pairs or pending else 0.035)
+    except (ImportError, OSError, RuntimeError, subprocess.TimeoutExpired, ValueError) as exc:
+        metadata["error"] = str(exc)
+        raise
     finally:
         metrics()
 
@@ -216,4 +231,5 @@ if __name__ == "__main__":
     p.add_argument("weights")
     p.add_argument("device", choices=["cpu", "cuda"])
     p.add_argument("budget", type=float)
+    p.add_argument("--recover-parity", action="store_true")
     run(p.parse_args())
