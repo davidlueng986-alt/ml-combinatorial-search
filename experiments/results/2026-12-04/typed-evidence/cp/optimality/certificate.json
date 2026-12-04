@@ -1,0 +1,1 @@
+{"artifact":"-","evidence_sha256":{"augmented/solver.lrat":"735a53bc765ed9789df630ec727f7557b212cc244201b5b5e08c8ec58951a40d"},"imports_used":0,"input_sha256":"213c845969c994e58ff6a2e1beef154364efdd11242c55e65942f2e24c0bae46","lane":"augmented","lrat":"augmented/solver.lrat","mode":"unsat","status":"UNSAT","verification_seconds":0.03335345999994388}

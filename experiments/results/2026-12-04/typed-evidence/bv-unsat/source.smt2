@@ -1,0 +1,6 @@
+(set-logic QF_BV)
+(declare-const x (_ BitVec 4))
+(assert (= (bvxor x #xF) #x3))
+(assert (= (bvmul x #x3) #x4))
+(assert (bvult x #x8))
+(check-sat)

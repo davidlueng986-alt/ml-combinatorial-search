@@ -7,8 +7,10 @@ on:
       - 'lean/**'
       - 'native/**'
       - 'mlcs/**'
+      - 'models/**'
       - 'scripts/**'
       - 'tests/**'
+      - 'experiments/*.py'
       - 'experiments/blind/**'
       - 'experiments/guarded/**'
       - '.github/workflows/verify.yml'
@@ -44,7 +46,7 @@ jobs:
         if: ${{ hashFiles('experiments/blind/manifest.json') != '' }}
         run: |
           python -m experiments.benchmark --inputs experiments/blind --out runs/hosted \
-            --weights models/parity.json --timeout 6 --modes baseline gauss rule learned frozen
+            --weights models/parity.json --compact --timeout 6 --modes baseline gauss rule learned frozen
           python -m experiments.export_evidence --run runs/hosted --out runs/receipt
       - uses: actions/upload-artifact@v4
         if: ${{ always() && hashFiles('runs/receipt/**') != '' }}
@@ -57,7 +59,7 @@ jobs:
         run: |
           bash scripts/build-kissat-control.sh
           python -m experiments.benchmark --inputs experiments/guarded --out runs/guarded-hosted \
-            --weights models/guarded-parity.json --recover-parity --timeout 8 \
+            --weights models/guarded-parity.json --recover-parity --compact --timeout 8 \
             --modes baseline gauss kissat rule learned frozen
           python -m experiments.export_evidence --run runs/guarded-hosted --out runs/guarded-receipt
       - uses: actions/upload-artifact@v4

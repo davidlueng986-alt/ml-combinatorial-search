@@ -1,0 +1,1 @@
+{"artifact":"discovery/proof-0003.json","evidence_sha256":{"discovery/proof-0003.json":"37b95ce7da4dd3a5dc067cf2c429e29e837fa9c6ae1c73d4120000c0c71a7aa3"},"input_sha256":"4a680a3a41cd32129d3e0a06f66a60baeb99f90e216afb29fca4184a667befaf","lane":"discovery","mode":"parity","status":"UNSAT","verification_seconds":0.07717905900000233}

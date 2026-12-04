@@ -71,7 +71,9 @@ def run_one(case, source, folder, mode, device, weights, timeout, seed, recover_
         command = [*args, "solve", "--mode", mode, "--device", device, "--weights", str(weights), *common]
     if recover_parity and mode != "kissat":
         command.append("--recover-parity")
-    call = subprocess.run(command, capture_output=True, text=True, check=True)
+    call = subprocess.run(command, capture_output=True, text=True)
+    if call.returncode:
+        raise RuntimeError(f"{case['id']} seed {seed} mode {mode}: {call.stderr.strip()}")
     elapsed = time.perf_counter() - began
     m = json.loads(call.stdout)
     confirmed = None
@@ -85,6 +87,15 @@ def run_one(case, source, folder, mode, device, weights, timeout, seed, recover_
     return dict(case=case["id"], family=case["family"], seed=seed, mode=mode, **{
         k:v for k,v in m.items() if k not in ("mode","seed")}, cold_total_seconds=elapsed,
         independent_replay_seconds=confirmed, certificate=str(folder / "certificate.json"))
+
+
+def discard_partial_proofs(folder):
+    certificate = json.loads((folder / "certificate.json").read_text())
+    retained = certificate["evidence_sha256"]
+    for name in ("solver.drat", "solver.lrat", "trim.lrat", "complete.lrat"):
+        for proof in folder.rglob(name):
+            if str(proof.relative_to(folder)) not in retained:
+                proof.unlink()
 
 
 def summarize(result, seeds):
@@ -143,6 +154,7 @@ def main():
     p.add_argument("--weights", type=Path)
     p.add_argument("--device", choices=["cpu","cuda"], default="cpu")
     p.add_argument("--recover-parity", action="store_true")
+    p.add_argument("--compact", action="store_true", help="discard large intermediate proofs after each timed run")
     p.add_argument("--suite", choices=["reference", "guarded"], default="reference")
     p.add_argument("--timeout", type=float, default=6)
     p.add_argument("--modes", nargs="+", choices=["baseline","gauss","rule","learned","frozen","kissat"],
@@ -188,6 +200,8 @@ def main():
                               args.weights, args.timeout, seed, args.recover_parity)
                 row["certificate"] = str(Path(row["certificate"]).relative_to(args.out))
                 results.append(row)
+                if args.compact:
+                    discard_partial_proofs(target)
                 print(c["id"], seed, mode, row["status"], row["lane"], round(row["cold_total_seconds"], 4),
                       flush=True)
                 dump_json(args.out / "per-instance.json", results)

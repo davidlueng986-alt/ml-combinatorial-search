@@ -3,7 +3,7 @@
 **Machine learning for exact combinatorial solving: target ≥100,000× best-case end-to-end speedup, independently rerun on blind data.**
 
 建立日期：2026-11-29（Asia/Taipei）  
-狀態：CaDiCaL、非同步奇偶引理、Lean 4 重播、三頭模型，以及 Z3／CP-SAT 的有限片段已實作。[獨立重跑與逐題結果](experiments/results/2026-12-04/REPORT.md)
+狀態：CaDiCaL、非同步奇偶引理、Lean 4 重播、三頭模型，以及 Z3／CP-SAT 的有限片段已實作。[首輪逐題結果](experiments/results/2026-12-04/REPORT.md) · [遮蔽奇偶式與 Kissat 對照](experiments/results/2026-12-04/GUARDED.md)
 
 ## 執行 CaDiCaL 求解器
 
@@ -43,6 +43,8 @@ python -m mlcs verify --backend cpsat --input model.pb --evidence runs/cpsat
 Z3 接受單一靜態 SMT-LIB Bool／BitVec 查詢。已支援布林運算、等式、if-then-else、常用位元運算、加減乘、拼接、截取、擴展、位移和有符號／無符號比較。CP-SAT 接受二進制 `CpModelProto`，可用 `model.proto.SerializeToString()` 匯出。支援每變量最多 32 個整數值、布林關係、有界線性約束、支援 reification 的約束及整數線性目標。線性約束用有限狀態決策圖，最多展開 65,536 個狀態。CP 最佳值以 protobuf 內部最小化的整數目標表示，輸出 `raw_objective`，顯示值依 protobuf 的 offset 和 scaling。
 
 兩個後端保留獨立的原生 CPU 通道。增強 Z3 在 check 之間加入引理，增強 CP-SAT 將已核對的子句加到獨立模型後重啟搜尋。CPU 的原生通道和 CaDiCaL 的 CNF 通道同時競賽。Lean 核對有限編碼的 CNF 證據，原始 SMT-LIB／CP-SAT 到 CNF 的 Python 轉譯是信任邊界。SAT witness 另回到原約束核對。CP-SAT 的 `OPTIMAL` 需要完整可行 witness 和更優目標的反證，預算不足時可回傳 `FEASIBLE`。
+
+[可重播的 Z3／CP-SAT 證據及命令](experiments/results/2026-12-04/typed-evidence/README.md)
 
 
 ## 核心目標

@@ -1,0 +1,1 @@
+{"artifact":"baseline/model.txt","evidence_sha256":{"baseline/model.txt":"051322b9a0fa79b02fae737d466823875d79da5f6f9e78915ed532737a79e725"},"input_sha256":"22ae8bd7770f6f76eae44dab2bedade7c38bb3c3dcc886a9b8eba4a23ad6517f","lane":"baseline","mode":"sat","status":"SAT","verification_seconds":0.04141337200007911}
