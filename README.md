@@ -3,7 +3,7 @@
 **Machine learning for exact combinatorial solving: target ≥100,000× best-case end-to-end speedup, independently rerun on blind data.**
 
 建立日期：2026-11-29（Asia/Taipei）  
-狀態：CaDiCaL、非同步奇偶引理、Lean 4 重播與三頭模型已實作。獨立盲測以結果紀錄為準。
+狀態：CaDiCaL、非同步奇偶引理、Lean 4 重播、三頭模型，以及 Z3／CP-SAT 的有限片段已實作。[獨立重跑與逐題結果](experiments/results/2026-12-04/REPORT.md)
 
 ## 執行 CaDiCaL 求解器
 
@@ -27,7 +27,20 @@ python -m experiments.benchmark --inputs experiments/blind --out runs/benchmark 
   --weights models/parity.json --timeout 6 --modes baseline gauss rule learned frozen
 ```
 
-現有權重從 40 題真實求解軌跡的 440 個提案訓練，其中 200 個有配對完成時間。成本標籤來自 Lean 重播，效用標籤比較同 seed、有無預先匯入引理的完整 CPU 執行。現階段配對位置是求解開始處。已驗證縮小循環代表可查證的推理能力，實際速度由獨立報表量度。[模型權重](models/parity.json) · [訓練紀錄](experiments/results/2026-12-04/training.json)
+現有權重從 40 題真實求解軌跡的 440 個提案訓練，其中 200 個有配對完成時間。成本標籤來自 Lean 重播，效用標籤比較同 seed、有無預先匯入引理的完整 CPU 執行。現階段配對位置是求解開始處。[模型權重](models/parity.json) · [訓練紀錄](experiments/results/2026-12-04/training.json)
+
+## 執行 Z3 和 CP-SAT
+
+```bash
+python -m mlcs solve --backend z3 --mode learned --input model.smt2 --evidence runs/z3
+python -m mlcs verify --backend z3 --input model.smt2 --evidence runs/z3
+python -m mlcs solve --backend cpsat --mode learned --input model.pb --evidence runs/cpsat
+python -m mlcs verify --backend cpsat --input model.pb --evidence runs/cpsat
+```
+
+Z3 接受單一靜態 SMT-LIB Bool／BitVec 查詢。已支援布林運算、等式、if-then-else、常用位元運算、加減乘、拼接、截取、擴展、位移和有符號／無符號比較。CP-SAT 接受二進制 `CpModelProto`，可用 `model.proto.SerializeToString()` 匯出。支援每變量最多 32 個整數值、布林關係、有界線性約束、支援 reification 的約束及整數線性目標。線性約束用有限狀態決策圖，最多展開 65,536 個狀態。CP 最佳值以 protobuf 內部最小化的整數目標表示，輸出 `raw_objective`，顯示值依 protobuf 的 offset 和 scaling。
+
+兩個後端保留獨立的原生 CPU 通道。增強 Z3 在 check 之間加入引理，增強 CP-SAT 將已核對的子句加到獨立模型後重啟搜尋。CPU 的原生通道和 CaDiCaL 的 CNF 通道同時競賽。Lean 核對有限編碼的 CNF 證據，原始 SMT-LIB／CP-SAT 到 CNF 的 Python 轉譯是信任邊界。SAT witness 另回到原約束核對。CP-SAT 的 `OPTIMAL` 需要完整可行 witness 和更優目標的反證，預算不足時可回傳 `FEASIBLE`。
 
 
 ## 核心目標
@@ -36,7 +49,7 @@ python -m experiments.benchmark --inputs experiments/blind --out runs/benchmark 
 
 **主要成果目標：在事先封存的盲測資料集上，由凍結的程式與模型完成獨立重跑，最佳可重現結果至少取得 10^5 倍（100,000×，五個數量級）端到端加速，並追求更高。** 最佳結果按預先定義的多次重跑統計衡量，不能挑最快 seed；整個資料集的分布、成功率及退步案例同時公開。10^5 是研究目標，尚非實驗結果。
 
-研究亦追求總計算工作下降，以及跨問題、跨工具的遷移能力。3-MOLS(10)、Ramsey R(3,10)／R(5,5) 是具挑戰性的目標問題。實驗開始前須核實各題最新狀態、精確原題及已有最佳方法。
+研究亦追求總計算工作下降，以及跨問題、跨工具的遷移能力。Ramsey 和 MOLS 用作 benchmark。
 
 長期願景是在有結構的問題族上取得逼近多項式的實際 scaling；數量級加速本身不構成最壞情況複雜度變為多項式的證明。
 

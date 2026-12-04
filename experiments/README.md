@@ -1,6 +1,6 @@
 # Experiments
 
-目前狀態：尚未執行實驗，尚無 benchmark 結果。
+第一輪 CPU 盲測和 GitHub Actions 獨立重跑已完成。[逐題數據、證據與重跑方式](results/2026-12-04/REPORT.md)
 
 本目錄保存完整原題求解成果及其支撐資料。研究取向見 [Research Philosophy](../AGENTS.md)，當前最看好的方向見 [TTO](../research/TTO.md) 與 [Auto-Lemma](../research/AUTO_LEMMA.md)。
 

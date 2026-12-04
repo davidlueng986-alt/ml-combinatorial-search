@@ -153,12 +153,17 @@ def race_cnf(input_path, output, *, mode, weights, device, timeout, seed, starte
     native_mode = mode != "baseline" and mode != "gauss"
     native_extra = []
     if native_backend and frontends and source:
-        # The native decision lane starts before ML and independently consumes original input.
-        native = start_lane(race, native_backend, command=[
-            sys.executable, "-m", "mlcs.frontends", "native", native_backend,
-            str(source), str(output / native_backend / "native.json"),
-            str(max(0.01, race.deadline - time.perf_counter())), str(seed)])
-        native_extra.append((native_backend, native))
+        lane_names = [native_backend]
+        if native_mode:
+            lane_names.append(native_backend + "-boost")
+        for name in lane_names:
+            command = [
+                sys.executable, "-m", "mlcs.frontends", "native", native_backend,
+                str(source), str(output / name / "native.json"),
+                str(max(0.01, race.deadline - time.perf_counter())), str(seed)]
+            if name.endswith("-boost"):
+                command.append(str(worker_folder))
+            native_extra.append((name, start_lane(race, name, command=command)))
     native_extra += [("baseline", start_lane(race, "baseline"))]
     if native_mode:
         augmented = start_lane(race, "augmented", is_trace=True)
@@ -208,13 +213,14 @@ def race_cnf(input_path, output, *, mode, weights, device, timeout, seed, starte
                     if proc.returncode:
                         race.errors.append(f"{name} process exited {proc.returncode}")
                         continue
-                    if name in ("z3", "cpsat"):
+                    if native_backend and name.startswith(native_backend):
                         record = json.loads((output / name / "native.json").read_text())
                         race.metrics[name] = record
                         if record["status"] != "SAT":
                             # Native UNSAT is useful telemetry. The CNF/Lean lane supplies the proof.
                             continue
                         try:
+                            frontends.check_projection(record["model"])
                             model = frontends.model_to_cnf(record["model"])
                         except (ValueError, KeyError) as exc:
                             race.errors.append(f"native model bridge: {exc}")

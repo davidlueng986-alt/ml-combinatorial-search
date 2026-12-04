@@ -8,6 +8,7 @@ on:
       - 'native/**'
       - 'mlcs/**'
       - 'scripts/**'
+      - 'tests/**'
       - 'experiments/blind/**'
       - '.github/workflows/verify.yml'
   workflow_dispatch:
